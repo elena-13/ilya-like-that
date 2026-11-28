@@ -18,7 +18,9 @@ function Columns({ items, testId }: { items: WishlistItem[]; testId: string }) {
   return (
     <div
       data-testid={testId}
-      className="columns-1 sm:columns-2 lg:columns-4 gap-8 pt-4 [column-fill:_balance]">
+      // A grid, not CSS columns: columns fill top to bottom and balance their
+      // heights, so a few gifts ended up stacked 2-1-2-1 instead of in one row.
+      className="grid grid-cols-1 items-start gap-x-8 pt-4 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((item) => (
         <WishlistItemCard key={item.id} item={item} />
       ))}
@@ -34,9 +36,8 @@ export default function WishlistList({ items }: WishlistListProps) {
     () => new Set(items.filter((item) => !isBooked(item)).map((item) => item.id)),
   );
 
-  // Two separate blocks, not one sorted list: CSS columns fill top to bottom,
-  // so a single list would put booked gifts in the right-hand column instead
-  // of below the available ones.
+  // Two separate blocks, not one sorted list, so booked gifts always start on
+  // a new row instead of filling the gaps after the last available ones.
   const mixed = mixOrder(items);
   const available = mixed.filter((item) => availableOnLoad.has(item.id));
   // Gifts added after the page loaded land here too, by their own status.
