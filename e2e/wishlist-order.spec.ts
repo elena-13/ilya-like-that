@@ -4,14 +4,15 @@ import { test, expect, type Page } from '@playwright/test';
 import { loginAs, userA } from './helpers/auth';
 
 // Match the gifts created by scripts/seed-e2e.ts.
-const AVAILABLE_GIFT = 'E2E Test Gift';
+const GIFT = 'E2E Test Gift';
+const SPARE_GIFT = 'E2E Spare Gift';
 const BOOKED_GIFT = 'E2E Booked Gift';
 
-function blocks(page: Page) {
-  return {
-    available: page.getByTestId('wishlist-available'),
-    booked: page.getByTestId('wishlist-booked'),
-  };
+// Gift titles in the order the grid shows them.
+async function gridOrder(page: Page): Promise<string[]> {
+  const cards = page.getByTestId('wishlist-grid').getByRole('article');
+  await expect(cards.first()).toBeVisible();
+  return cards.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''));
 }
 
 test.describe('wishlist order on the home page', () => {
@@ -19,19 +20,23 @@ test.describe('wishlist order on the home page', () => {
     execSync('npm run seed:e2e', { stdio: 'inherit' });
   });
 
-  test('available gifts come first, booked ones below them', async ({ page }) => {
+  test('available gifts come first, then booked ones', async ({ page }) => {
     await page.goto('/');
-    const { available, booked } = blocks(page);
+    const order = await gridOrder(page);
 
-    await expect(available.getByRole('article', { name: AVAILABLE_GIFT })).toBeVisible();
-    await expect(booked.getByRole('article', { name: BOOKED_GIFT })).toBeVisible();
-    await expect(available.getByRole('article', { name: BOOKED_GIFT })).toHaveCount(0);
+    expect(order).toHaveLength(3);
+    expect(order.at(-1)).toBe(BOOKED_GIFT);
+  });
 
-    // Below, not beside: the booked block starts after the available one ends.
-    const availableBox = await available.boundingBox();
-    const bookedBox = await booked.boundingBox();
-    expect(availableBox && bookedBox).toBeTruthy();
-    expect(bookedBox!.y).toBeGreaterThanOrEqual(availableBox!.y + availableBox!.height);
+  test('booked gifts carry on the last row of available ones', async ({ page }) => {
+    // Desktop Chrome is wider than lg, so the grid has 4 columns.
+    await page.goto('/');
+    const grid = page.getByTestId('wishlist-grid');
+    const firstBox = await grid.getByRole('article').first().boundingBox();
+    const bookedBox = await grid.getByRole('article', { name: BOOKED_GIFT }).boundingBox();
+
+    // Same row as the available gifts, not a new block below them.
+    expect(Math.abs(bookedBox!.y - firstBox!.y)).toBeLessThan(50);
   });
 
   test('a gift booked from the card stays in place until the page reloads', async ({
@@ -40,27 +45,29 @@ test.describe('wishlist order on the home page', () => {
   }) => {
     await loginAs(context, userA);
     await page.goto('/');
-    const { available, booked } = blocks(page);
+    const before = await gridOrder(page);
+    // Book the first card: the other available gift comes after it, so a
+    // re-sort would always move it. (The order comes from ids, which change
+    // with every seed, so the first card is not always the same gift.)
+    const [first, second] = before;
+    expect([first, second].sort()).toEqual([GIFT, SPARE_GIFT].sort());
 
-    const card = available.getByRole('article', { name: AVAILABLE_GIFT });
+    const card = page.getByRole('article', { name: first });
     await card.hover();
     await card.getByRole('button', { name: 'Book', exact: true }).click();
     await expect(card.getByText('your gift').filter({ visible: true })).toBeVisible();
 
     // That was only the optimistic update. Wait until the server has re-rendered
     // the page with fresh data, where the gift is booked.
-    await expect(page.getByRole('article', { name: AVAILABLE_GIFT })).toHaveAttribute(
-      'data-server-status',
-      'booked',
-    );
+    await expect(card).toHaveAttribute('data-server-status', 'booked');
 
-    // The card must not jump away even though the fresh data says it's booked.
-    await expect(available.getByRole('article', { name: AVAILABLE_GIFT })).toBeVisible();
-    await expect(booked.getByRole('article', { name: AVAILABLE_GIFT })).toHaveCount(0);
+    // The card must not move even though the fresh data says it's booked.
+    expect(await gridOrder(page)).toEqual(before);
 
-    // On the next visit it is sorted with the other booked gifts.
+    // On the next visit it goes after the gifts that are still available.
     await page.reload();
-    await expect(booked.getByRole('article', { name: AVAILABLE_GIFT })).toBeVisible();
-    await expect(available).toHaveCount(0);
+    const after = await gridOrder(page);
+    expect(after[0]).toBe(second);
+    expect(after.slice(1).sort()).toEqual([BOOKED_GIFT, first].sort());
   });
 });

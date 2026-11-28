@@ -5,6 +5,7 @@ import config from '@payload-config';
 export const E2E_GIFT_TITLE = 'E2E Test Gift';
 export const E2E_PRIVATE_GIFT_TITLE = 'E2E Private Gift';
 export const E2E_BOOKED_GIFT_TITLE = 'E2E Booked Gift';
+export const E2E_SPARE_GIFT_TITLE = 'E2E Spare Gift';
 
 const payload = await getPayload({ config });
 
@@ -24,6 +25,17 @@ await payload.create({
   collection: 'wishlist-items',
   data: {
     title: E2E_GIFT_TITLE,
+    brand: 'E2E Brand',
+    status: 'available',
+    version: 1,
+  },
+});
+
+// A second available gift, so tests can tell available-first order apart.
+await payload.create({
+  collection: 'wishlist-items',
+  data: {
+    title: E2E_SPARE_GIFT_TITLE,
     brand: 'E2E Brand',
     status: 'available',
     version: 1,
@@ -54,7 +66,7 @@ await payload.create({
 });
 
 console.log(
-  `Seeded "${E2E_GIFT_TITLE}", "${E2E_BOOKED_GIFT_TITLE}" and "${E2E_PRIVATE_GIFT_TITLE}"`,
+  `Seeded "${E2E_GIFT_TITLE}", "${E2E_SPARE_GIFT_TITLE}", "${E2E_BOOKED_GIFT_TITLE}" and "${E2E_PRIVATE_GIFT_TITLE}"`,
 );
 
 // Payload keeps the DB pool open, so exit explicitly.
