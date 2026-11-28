@@ -4,6 +4,7 @@ import config from '@payload-config';
 // Fixed data the e2e tests rely on. Tests look the gift up by this title.
 export const E2E_GIFT_TITLE = 'E2E Test Gift';
 export const E2E_PRIVATE_GIFT_TITLE = 'E2E Private Gift';
+export const E2E_BOOKED_GIFT_TITLE = 'E2E Booked Gift';
 
 const payload = await getPayload({ config });
 
@@ -29,6 +30,18 @@ await payload.create({
   },
 });
 
+// Already booked by someone else: the home page lists it after the available ones.
+await payload.create({
+  collection: 'wishlist-items',
+  data: {
+    title: E2E_BOOKED_GIFT_TITLE,
+    brand: 'E2E Brand',
+    status: 'booked',
+    bookedBy: 'someone-else@e2e.test',
+    version: 2,
+  },
+});
+
 // Admin-only item: guests must never see it.
 await payload.create({
   collection: 'wishlist-items',
@@ -40,7 +53,9 @@ await payload.create({
   },
 });
 
-console.log(`Seeded "${E2E_GIFT_TITLE}" and "${E2E_PRIVATE_GIFT_TITLE}"`);
+console.log(
+  `Seeded "${E2E_GIFT_TITLE}", "${E2E_BOOKED_GIFT_TITLE}" and "${E2E_PRIVATE_GIFT_TITLE}"`,
+);
 
 // Payload keeps the DB pool open, so exit explicitly.
 process.exit(0);

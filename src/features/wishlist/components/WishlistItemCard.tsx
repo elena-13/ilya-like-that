@@ -60,6 +60,9 @@ export default function WishlistItemCard({ item }: WishlistItemCardProps) {
         look.tilt,
       )}
       aria-label={item.title}
+      // Status from the server, not the optimistic one: lets e2e tests wait
+      // until the page has been re-rendered with fresh data after a booking.
+      data-server-status={item.status}
     >
       <CardTape look={look} />
 
